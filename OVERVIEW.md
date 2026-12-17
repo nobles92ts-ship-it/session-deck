@@ -10,7 +10,7 @@ Choose + → New session to pick a workspace, provider and model on any connecte
 
 Drag sessions onto other sessions to reorder them. Drop on the center to group them, on an edge to split, or on another deck to move them there. Use the divider to resize and double-click it to equalize sizes. Select the diagonal arrow to expand or restore a session. The spinner and dot summarize running sessions and sessions requiring attention, including unread completions.
 
-Use the pencil to rename, style or remove an item. Renaming a chat workspace changes its title in Paseo. Closing a session here removes its shortcut only. Choose PNG, JPEG or WebP images up to 10 MB. Images are resized and stored with your layout.
+Use the pencil to rename, style or remove an item. Renaming a session changes only its name in the deck. The workspace title in Paseo stays the same, so sessions sharing a workspace keep separate names. Closing a session here removes its shortcut only. Choose PNG, JPEG or WebP images up to 10 MB. Images are resized and stored with your layout.
 
 Ctrl+1 through Ctrl+9 select a deck. Alt+1 through Alt+9 select sessions in layout order while the deck is open. Customize bindings in Paseo Settings under Shortcuts. Resolve any conflicting bindings there.
 

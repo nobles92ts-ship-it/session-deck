@@ -20,6 +20,8 @@ const link = z.object({
   kind: z.enum(["agent", "terminal", "file", "view", "video"]),
   ref: z.string(),
   title: z.string().optional(),
+  /** Name set in the deck for this tab only; overrides the workspace title. */
+  label: z.string().max(200).optional(),
   appearance: decoration.optional(),
 });
 export type Link = z.infer<typeof link>;

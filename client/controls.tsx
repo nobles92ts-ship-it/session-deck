@@ -5,7 +5,6 @@ import {
   useAgents,
   useHosts,
   useWorkspace,
-  getPaseoClient,
 } from "@getpaseo/plugin/client";
 import { useViews } from "./views";
 import { useLabel } from "./text";
@@ -286,20 +285,18 @@ export function Customize({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
-  const name = edit ?? (link ? workspace || link.title || link.ref : title);
+  const name =
+    edit ??
+    (link
+      ? (link.kind === "agent" && link.label) ||
+        workspace ||
+        link.title ||
+        link.ref
+      : title);
   async function apply() {
     if (!name.trim() || pending) return;
     setPending(true);
     try {
-      if (
-        link?.kind === "agent" &&
-        edit !== undefined &&
-        edit.trim() !== workspace
-      ) {
-        await getPaseoClient(link.hostId || host)
-          .workspaces.ref(link.workspaceId)
-          .setTitle(edit.trim());
-      }
       commit(name.trim(), look);
     } catch (e) {
       setError(String(e));
@@ -396,11 +393,7 @@ export function Customize({
       dismiss={dismiss}
     >
       <label>
-        {link?.kind === "view" || link?.kind === "video"
-          ? tr("Session name", "세션 이름")
-          : link
-            ? tr("Workspace name in Paseo", "Paseo 워크스페이스 이름")
-            : tr("Deck name", "덱 이름")}
+        {link ? tr("Session name", "세션 이름") : tr("Deck name", "덱 이름")}
         <input value={name} onChange={(e) => setEdit(e.target.value)} />
       </label>
       <div

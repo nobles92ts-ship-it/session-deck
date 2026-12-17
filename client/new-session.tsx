@@ -216,6 +216,7 @@ function SessionForm({
           workspaceId: workspace.id,
           ref: id,
           title: tr("New session", "새 세션"),
+          label: tr("New session", "새 세션"),
         };
         if (!mounted.current) return;
         setCreated(tab);

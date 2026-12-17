@@ -59,7 +59,11 @@ function Caption({ item, host }: { item: Link; host: string }) {
   return (
     <>
       {item.appearance?.icon && <img src={item.appearance.icon} alt="" />}
-      <span>{(item.kind === "agent" && title) || item.title || item.ref}</span>
+      <span>
+        {(item.kind === "agent" && (item.label || title)) ||
+          item.title ||
+          item.ref}
+      </span>
       <Activity items={[item]} host={host} />
     </>
   );
@@ -693,7 +697,11 @@ function Desktop(props: PluginScreenProps) {
               change(board.root, dialog.id, (p) => ({
                 ...p,
                 tabs: p.tabs.map((x) =>
-                  x.id === dialog.item.id ? { ...x, title, appearance } : x,
+                  x.id !== dialog.item.id
+                    ? x
+                    : x.kind === "agent"
+                      ? { ...x, label: title, appearance }
+                      : { ...x, title, appearance },
                 ),
               })),
             )
