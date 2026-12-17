@@ -22,6 +22,7 @@ import {
   create,
   blank,
   panes,
+  newId,
   reorder,
   removePane,
   place,
@@ -31,9 +32,12 @@ import {
   type Region,
   type Pane,
 } from "../shared/layout";
+import { NewSession } from "./new-session";
 import { Picker, Customize, chipStyle, useTitle } from "./controls";
 import { useLabel } from "./text";
 import { Activity } from "./activity";
+import { Status } from "./status";
+import { VideoSession, videoLink } from "./video";
 import { Embedded } from "./views";
 import { css } from "./style";
 
@@ -147,7 +151,7 @@ function replace(root: Region, node: Region, next: Region): Region {
 }
 type Dialog =
   | { kind: "deck" }
-  | { kind: "add"; id: string }
+  | { kind: "add" | "new"; id: string }
   | { kind: "edit"; id: string; item: Link };
 export function Screen(props: PluginScreenProps) {
   const tr = useLabel();
@@ -184,7 +188,7 @@ function Desktop(props: PluginScreenProps) {
   const [focus, setFocus] = useState("");
   const [zoom, maximize] = useState("");
   const [busy, lock] = useState(false);
-  useActionScope("deck", { active: !dialog });
+  const deckScope = useActionScope("deck");
   useEffect(() => {
     select(undefined);
     maximize("");
@@ -193,6 +197,40 @@ function Desktop(props: PluginScreenProps) {
   const all = groups.flatMap((g) => g.tabs.map((item) => ({ g, item })));
   const zoomed = groups.find((g) => g.id === zoom);
   const dismiss = () => show(undefined);
+  useActionHandler(
+    "session.close",
+    () => {
+      if (dialog) {
+        dismiss();
+        return;
+      }
+      const group =
+        zoomed ??
+        groups.find((g) => g.id === focus) ??
+        groups.find((g) => g.id === board.focusedGroupId) ??
+        groups[0];
+      const selected =
+        group.tabs.find((tab) => tab.id === active[group.id]) ??
+        group.tabs.find((tab) => tab.id === group.activeTabId) ??
+        group.tabs[0];
+      if (!selected) return;
+      const index = group.tabs.indexOf(selected);
+      const next = without(group, selected.id);
+      const adjacent = next.tabs[index] ?? next.tabs[index - 1];
+      root(
+        change(board.root, group.id, () => ({
+          ...next,
+          activeTabId: adjacent?.id ?? null,
+        })),
+      );
+      activate((previous) => {
+        const result = { ...previous };
+        delete result[group.id];
+        return result;
+      });
+    },
+    { scope: deckScope },
+  );
   function goto(b?: Board) {
     if (b) {
       select(b.id);
@@ -201,19 +239,21 @@ function Desktop(props: PluginScreenProps) {
     }
   }
   async function save(next: Board[], after?: () => void) {
-    if (store.status !== "ready" || store.saving || busy) return;
+    if (store.status !== "ready" || store.saving || busy) return false;
     lock(true);
     try {
       if (await store.save({ boards: next }, store.revision)) {
         dismiss();
         after?.();
+        return true;
       }
+      return false;
     } finally {
       lock(false);
     }
   }
   function update(next: Board, after?: () => void) {
-    void save(
+    return save(
       boards.map((b) => (b === board ? next : b)),
       after,
     );
@@ -235,7 +275,8 @@ function Desktop(props: PluginScreenProps) {
   ) {
     setDrag(undefined);
     const result = place(board, t, id, index, dir, before);
-    update(result, () => {
+    if (result === board) return Promise.resolve(false);
+    return update(result, () => {
       activate((old) => ({ ...old, [result.focusedGroupId]: t.id }));
       setFocus(result.focusedGroupId);
       if (dir) maximize("");
@@ -386,7 +427,40 @@ function Desktop(props: PluginScreenProps) {
             </div>
           ) : t.kind === "agent" ? (
             <>
-              <AgentChat agentId={t.ref} hostId={t.hostId || host} />
+              <Status item={t} host={host} />
+              <div
+                className="sd-body"
+                onClickCapture={(event) => {
+                  const file = videoLink(event);
+                  if (!file) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  const existing = all.find(
+                    ({ item }) =>
+                      item.kind === "video" &&
+                      item.hostId === (t.hostId || host) &&
+                      item.workspaceId === t.workspaceId &&
+                      item.ref === file.path,
+                  );
+                  if (existing) choose(existing.g, existing.item);
+                  else
+                    move(
+                      {
+                        kind: "video",
+                        id: newId(),
+                        hostId: t.hostId || host,
+                        workspaceId: t.workspaceId,
+                        ref: file.path,
+                        title: file.title,
+                      },
+                      id,
+                      g.tabs.indexOf(t) + 1,
+                      event.ctrlKey ? "row" : undefined,
+                    );
+                }}
+              >
+                <AgentChat agentId={t.ref} hostId={t.hostId || host} />
+              </div>
               {(d?.background || d?.wallpaper) && (
                 <div
                   className="sd-tint"
@@ -399,6 +473,12 @@ function Desktop(props: PluginScreenProps) {
                 />
               )}
             </>
+          ) : t.kind === "video" ? (
+            <VideoSession
+              path={t.ref}
+              workspaceId={t.workspaceId}
+              title={t.title || t.ref}
+            />
           ) : t.kind === "view" && !t.workspaceId ? (
             <Embedded item={t} navigation={props.navigation} />
           ) : (
@@ -565,7 +645,27 @@ function Desktop(props: PluginScreenProps) {
       </div>
       {layout(zoomed || board.root)}
       {dialog?.kind === "add" && (
-        <Picker choose={(t) => move(t, dialog.id)} dismiss={dismiss} />
+        <Picker
+          choose={(t) => void move(t, dialog.id)}
+          dismiss={dismiss}
+          startNew={() => show({ kind: "new", id: dialog.id })}
+        />
+      )}
+      {dialog?.kind === "new" && (
+        <NewSession
+          add={(tab) => move(tab, dialog.id)}
+          preferred={
+            all.find(
+              ({ g, item }) =>
+                g.id === dialog.id &&
+                item.workspaceId &&
+                item.id === (active[g.id] || g.activeTabId),
+            )?.item ??
+            all.find(({ g, item }) => g.id === dialog.id && item.workspaceId)
+              ?.item
+          }
+          dismiss={dismiss}
+        />
       )}
       {dialog?.kind === "deck" && (
         <Customize

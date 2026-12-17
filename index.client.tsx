@@ -21,6 +21,16 @@ export default function activate(client: PluginClientContext) {
     title: "Session Deck",
     Component: Row,
   });
+  client.addAction({
+    id: "session.close",
+    title: "Session Deck · Close current session",
+    context: "global",
+  });
+  client.addKeybinding({
+    action: "session.close",
+    combo: "Mod+W",
+    when: { scope: "deck" },
+  });
   for (let n = 1; n <= 9; n++) {
     client.addAction({
       id: "deck." + n,

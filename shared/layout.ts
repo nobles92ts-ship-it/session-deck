@@ -17,7 +17,7 @@ const link = z.object({
   id: z.string().min(1),
   hostId: z.string().optional(),
   workspaceId: z.string(),
-  kind: z.enum(["agent", "terminal", "file", "view"]),
+  kind: z.enum(["agent", "terminal", "file", "view", "video"]),
   ref: z.string(),
   title: z.string().optional(),
   appearance: decoration.optional(),

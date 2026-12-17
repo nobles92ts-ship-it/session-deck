@@ -17,6 +17,10 @@ export const css = `
 .sd-spin,.sd-dot{display:inline-block;flex:none;border-radius:100%;width:8px;height:8px;background:#ed4654}
 .sd-spin{width:11px;height:11px;background:none;border:2px solid var(--line);border-top-color:var(--hi);border-right-color:var(--hi);animation:sd-rotate .85s linear infinite}
 @keyframes sd-rotate{to{transform:rotate(360deg)}}
+.sd-status{display:flex;gap:6px;flex:none;padding:4px 8px;border-bottom:1px solid var(--line);font-size:12px}
+.sd-status span{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.sd-add{color:#2da44e;font-weight:500}
+.sd-del{color:#e64444;font-weight:500}
 .sd-divider{flex:none;touch-action:none;background:linear-gradient(90deg,transparent 40%,var(--line) 40% 60%,transparent 60%)}
 .sd-divider.row{width:7px;cursor:col-resize}
 .sd-divider.col{height:7px;cursor:row-resize;background:linear-gradient(transparent 40%,var(--line) 40% 60%,transparent 60%)}
@@ -31,7 +35,7 @@ export const css = `
 .sd-shade{display:grid;place-items:center;background:#0005;z-index:20;padding:16px}
 .sd-shade section{width:min(480px,92vw);max-height:85vh;border-radius:14px;border:1px solid var(--line);background:var(--bg);box-shadow:0 12px 60px #0002;display:flex;flex-direction:column;gap:14px;overflow:auto;padding:20px}
 .sd-shade header{justify-content:space-between;font-size:15px}
-.sd-shade input{color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:9px;font:inherit;min-width:0}
+.sd-shade input,.sd-shade select{color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:9px;font:inherit;min-width:0}
 .sd-shade label{display:grid;gap:5px}
 .sd-line{flex-wrap:wrap;gap:6px}
 .sd-results{overflow:auto;min-height:110px}

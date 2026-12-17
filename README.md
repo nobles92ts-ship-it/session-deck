@@ -1,6 +1,6 @@
 # Session Deck
 
-Group Paseo chats from different workspaces and hosts into one view. Keep a deck for each project, drag sessions to split the screen, and see when a session is running or needs attention.
+Group Paseo chats from different workspaces and hosts into one view. Keep a deck for each project, drag sessions to split the screen, and see when a session is running or needs attention, with running counts and workspace changes (+added −removed) above each chat.
 
 [English guide](OVERVIEW.md) · [한국어 사용법](OVERVIEW.ko.md)
 
@@ -13,7 +13,7 @@ The screenshot shows the plugin with English sample data. Conversations are omit
 Use Paseo 0.21.3 or later on desktop or web. Run this command on the host where you want to store your layouts. Review the source before installation. Paseo plugins run as trusted code.
 
 ```sh
-paseo plugin add git:nobles92ts-ship-it/session-deck --ref v0.1.0
+paseo plugin add git:nobles92ts-ship-it/session-deck --ref v0.2.0
 ```
 
 Open **Session Deck** in the sidebar. Click **+** in a session strip and select a connected session. To share layouts across your clients, connect them to the same installation. Other people should install their own copy on their own host.
@@ -30,7 +30,7 @@ Open **Session Deck** in the sidebar. Click **+** in a session strip and select 
 
 ## Scope
 
-Create new sessions and worktrees in Paseo before adding them to a deck. Sidebar plugins must provide a compatible adapter to appear in the picker. No third-party plugins or adapters are bundled. Layouts and images are stored on the plugin host. A workspace rename affects the workspace throughout Paseo. The help button opens AI Tryed in your browser.
+Start a new session from **+ → New session** by choosing a workspace, provider and model. Create worktrees in Paseo before adding them to a deck. Sidebar plugins must provide a compatible adapter to appear in the picker. No third-party plugins or adapters are bundled. Layouts and images are stored on the plugin host. A workspace rename affects the workspace throughout Paseo. The help button opens AI Tryed in your browser.
 
 ## Install in Korean
 

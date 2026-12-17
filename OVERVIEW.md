@@ -6,6 +6,8 @@ Arrange sessions from connected Paseo hosts in named decks on desktop and web. U
 
 Open Session Deck in the sidebar. Choose + beside the deck names to create a deck. Choose + in a session strip to add a session from another workspace or host. The Sidebar plugins list shows compatible, enabled plugins with a Session Deck adapter. Installing Session Deck alone does not make every plugin available.
 
+Choose + → New session to pick a workspace, provider and model on any connected host. The new chat opens in the session strip where you pressed +. Each chat shows its running count and the workspace changes (+added −removed) above it. Video files that a chat links to open in their own tab when a Paseo Chat Media plugin is connected.
+
 Drag sessions onto other sessions to reorder them. Drop on the center to group them, on an edge to split, or on another deck to move them there. Use the divider to resize and double-click it to equalize sizes. Select the diagonal arrow to expand or restore a session. The spinner and dot summarize running sessions and sessions requiring attention, including unread completions.
 
 Use the pencil to rename, style or remove an item. Renaming a chat workspace changes its title in Paseo. Closing a session here removes its shortcut only. Choose PNG, JPEG or WebP images up to 10 MB. Images are resized and stored with your layout.

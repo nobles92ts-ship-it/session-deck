@@ -59,9 +59,11 @@ export function Surface({
 
 export function Picker({
   choose,
+  startNew,
   dismiss,
 }: {
   choose(tab: Link): void;
+  startNew(): void;
   dismiss(): void;
 }) {
   const tr = useLabel();
@@ -79,6 +81,9 @@ export function Picker({
   return (
     <Surface title={tr("Add to deck", "덱에 추가")} dismiss={dismiss}>
       <div className="sd-line">
+        <button className="sd-apply" onClick={startNew}>
+          {tr("New session", "새 세션 시작")}
+        </button>
         <button aria-pressed={!side} onClick={() => switchSide(false)}>
           {tr("Sessions", "세션")}
         </button>
@@ -391,7 +396,7 @@ export function Customize({
       dismiss={dismiss}
     >
       <label>
-        {link?.kind === "view"
+        {link?.kind === "view" || link?.kind === "video"
           ? tr("Session name", "세션 이름")
           : link
             ? tr("Workspace name in Paseo", "Paseo 워크스페이스 이름")
