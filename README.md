@@ -13,7 +13,7 @@ The screenshot shows the plugin with English sample data. Conversations are omit
 Use Paseo 0.21.3 or later on desktop or web. Run this command on the host where you want to store your layouts. Review the source before installation. Paseo plugins run as trusted code.
 
 ```sh
-paseo plugin add git:nobles92ts-ship-it/session-deck --ref v0.2.0
+paseo plugin add git:nobles92ts-ship-it/session-deck --ref v0.2.1
 ```
 
 Open **Session Deck** in the sidebar. Click **+** in a session strip and select a connected session. To share layouts across your clients, connect them to the same installation. Other people should install their own copy on their own host.

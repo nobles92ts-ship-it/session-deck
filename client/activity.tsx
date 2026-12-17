@@ -12,7 +12,11 @@ export function Activity({ items, host }: { items: Link[]; host: string }) {
     where: (a) => ids.has(a.hostId + "/" + a.id),
     groupBy: (a) => {
       const flags: string[] = [];
-      if (a.status === "running" || a.status === "initializing")
+      if (
+        a.status === "running" ||
+        a.status === "initializing" ||
+        a.backgroundWork.count > 0
+      )
         flags.push("running");
       if (a.requiresAttention) flags.push("attention");
       return flags;
