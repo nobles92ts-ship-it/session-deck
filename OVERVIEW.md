@@ -1,21 +1,39 @@
 # Session Deck
 
-Arrange sessions from connected Paseo hosts in named decks on desktop and web. Use one host installation for a shared layout across clients. Requires Paseo 0.21.3 or newer.
+Put several chats on one screen and group them into decks. A deck works like a folder: open "Website" and all of its chats appear together, even when they run on different computers.
 
-## Start
+## Three words to know
 
-Open Session Deck in the sidebar. Choose + beside the deck names to create a deck. Choose + in a session strip to add a session from another workspace or host. The Sidebar plugins list shows compatible, enabled plugins with a Session Deck adapter. Installing Session Deck alone does not make every plugin available.
+- **Session**: one chat with an agent.
+- **Deck**: a group of sessions. Switch decks at the top.
+- **View**: one part of a split screen. A view can hold several sessions as tabs.
 
-Choose + → New session to pick a project folder, provider and model on any connected host. The new chat opens in the session strip where you pressed +. Each chat shows its running count and the workspace changes (+added −removed) above it. Video files that a chat links to open in their own tab when a Paseo Chat Media plugin is connected.
+## Get started
 
-Drag sessions onto other sessions to reorder them. Drop on the center to group them, on an edge to split, or on another deck to move them there. Use the divider to resize and double-click it to equalize sizes. Select the diagonal arrow to expand or restore a session. The spinner and dot summarize running sessions and sessions requiring attention, including unread completions.
+1. Open Session Deck in the sidebar.
+2. Press + beside the deck names to make a deck.
+3. Press + on the session strip to add a chat you already have, or start a new one by picking a project folder, provider and model.
+4. Drag a session to an edge to split the screen, or drop it on another deck to move it there.
 
-Use the pencil to rename, style or remove an item. A session has the same name in the deck, the Paseo sidebar and its tab, and renaming it in one place updates the others. When several sessions share a workspace, the first one follows the sidebar name and the others keep their own tab names. Chats on another host need the helper plugin there; see the README. Closing a session here removes its shortcut only. Choose PNG, JPEG or WebP images up to 10 MB. Images are resized and stored with your layout.
+## Everyday use
 
-Ctrl+1 through Ctrl+9 select a deck. Alt+1 through Alt+9 select sessions in layout order while the deck is open. Customize bindings in Paseo Settings under Shortcuts. Resolve any conflicting bindings there.
+- **Status**: a spinning ring means working. A red dot means finished but unread, or waiting for your answer.
+- **Names**: a session in a deck has the same name as its chat in the Paseo sidebar and its tab. Rename it in one place and the others follow. Deck names are separate; you choose them yourself. When several sessions share a workspace, the first one follows the sidebar and the others keep their own tab names.
+- **Bigger view**: press the diagonal arrow to expand a view and press it again to go back.
+- **Looks**: press the pencil to change the name, color, icon or background. PNG, JPEG and WebP images up to 10 MB are resized before they are saved.
+- **Closing**: closing a session here removes only its shortcut. The chat stays in Paseo.
+- **Shortcuts**: Ctrl+1 to Ctrl+9 switch decks and Alt+1 to Alt+9 switch sessions. Change them in Paseo Settings under Shortcuts.
 
-## Privacy and limitations
+## Good to know
 
-Decks contain workspace, session and host references, titles, and optional images. People with access to this installation's settings may see them. Session Deck displays conversations using Paseo's AgentChat. It does not copy login credentials or message histories. Recently viewed chats stay loaded while you switch decks and sessions, up to 10 chats for 10 minutes. Leaving the Session Deck screen unloads them, so their images load again when you return. Connected hosts must be online. On web, use HTTPS or localhost. Native mobile screens are not supported. Sidebar integrations depend on their own sidebar components being mounted.
+- Requires Paseo 0.21.3 or newer on desktop or web. The mobile app is not supported.
+- Install Session Deck on one computer and connect your others to it, so every screen shows the same decks. Chats on the other computers need the small helper plugin described in the README for renaming tabs and listing subagents.
+- Connected computers must be online. On web, use HTTPS or localhost.
+- Up to 10 recent chats stay loaded for 10 minutes while you switch decks. Leaving the Session Deck screen unloads them, so their images load again when you return.
+- Videos linked in a chat need a connected Paseo Chat Media plugin. Other sidebar plugins appear only when they support Session Deck.
 
-[AI Tryed](https://aitryed.com/ko/)
+## Your data
+
+Deck names, session and computer references, titles and your images are saved in this plugin's settings on the computer where it is installed. People who can open those settings can see them. Chats are shown with Paseo's own chat view; Session Deck does not copy messages or login credentials. To rename a tab, the plugin runs Paseo's own command-line tool on the computer that hosts the chat. The subagent list is read from Paseo's local database file on that computer.
+
+[Easy step-by-step guide with pictures](https://aitryed.com/en/built/session-deck/)

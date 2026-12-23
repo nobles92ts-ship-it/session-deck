@@ -4,16 +4,22 @@ Group Paseo chats from different workspaces and hosts into one view. Keep a deck
 
 [English guide](OVERVIEW.md) · [한국어 사용법](OVERVIEW.ko.md)
 
-![Adding a session from a connected host in Session Deck](assets/add-session.png)
+![Several chats side by side in a deck](assets/overview-en.png)
 
-The screenshot shows the plugin with English sample data. Conversations are omitted for privacy.
+![The sidebar chat name and the session name match](assets/names-en.png)
+
+![Starting a new chat inside the deck](assets/create-en.png)
+
+![What each button does](assets/buttons-en.png)
+
+The screenshots show sample chats.
 
 ## Install from GitHub
 
 Use Paseo 0.21.3 or later on desktop or web. Run this command on the host where you want to store your layouts. Review the source before installation. Paseo plugins run as trusted code.
 
 ```sh
-paseo plugin add git:nobles92ts-ship-it/session-deck --ref v0.3.0
+paseo plugin add git:nobles92ts-ship-it/session-deck --ref v0.3.1
 ```
 
 Open **Session Deck** in the sidebar. Click **+** in a session strip and select a connected session. To share layouts across your clients, connect them to the same installation. Other people should install their own copy on their own host.
@@ -30,14 +36,14 @@ Open **Session Deck** in the sidebar. Click **+** in a session strip and select 
 
 ## Scope
 
-Start a new session from **+ → New session** by choosing a project folder, provider and model. Each new session gets its own workspace. Sidebar plugins must provide a compatible adapter to appear in the picker. No third-party plugins or adapters are bundled. Layouts and images are stored on the plugin host. A session has one name in the deck, the Paseo sidebar and its tab; renaming it in any of them updates the others. The help button opens AI Tryed in your browser.
+Start a new session from **+ → New session** by choosing a project folder, provider and model. Each new session gets its own workspace. Sidebar plugins must provide a compatible adapter to appear in the picker. No third-party plugins or adapters are bundled. Layouts and images are stored on the plugin host. A session in a deck has the same name as its chat in the Paseo sidebar and its tab; renaming it in any of them updates the others. Deck names are separate. The help button opens the [easy guide](https://aitryed.com/en/built/session-deck/) in your browser.
 
 ## Other hosts
 
 Install Session Deck on one host only. On every other connected host, install the helper so the deck can list subagents and rename chat tabs there:
 
 ```sh
-paseo plugin add git:nobles92ts-ship-it/session-deck:companion --ref v0.3.0
+paseo plugin add git:nobles92ts-ship-it/session-deck:companion --ref v0.3.1
 ```
 
 ## Install in Korean

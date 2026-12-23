@@ -831,8 +831,8 @@ function Desktop(props: PluginScreenProps) {
           ✎
         </button>
         <button
-          title="AI Tryed"
-          onClick={() => void openExternalUrl("https://aitryed.com/ko/")}
+          title={tr("How to use Session Deck", "Session Deck 쉬운 사용법")}
+          onClick={() => void openExternalUrl(tr("https://aitryed.com/en/built/session-deck/", "https://aitryed.com/ko/built/session-deck/"))}
         >
           ?
         </button>

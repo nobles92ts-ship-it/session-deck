@@ -1,12 +1,18 @@
 {
   "id": "session-deck",
   "name": "Session Deck",
-  "description": "Organize chats across connected hosts and workspaces in named, customizable split views.",
+  "description": "See several chats side by side and group them into decks, across all your connected computers.",
   "icon": "assets/session-deck.png",
   "translations": {
     "ko": {
       "name": "Session Deck",
-      "description": "여러 PC와 워크스페이스의 세션을 한 화면에 배치하고 덱별로 전환하세요."
+      "description": "여러 PC의 채팅을 한 화면에 나란히 놓고, 덱으로 묶어서 보세요.",
+      "media": [
+        "assets/overview-ko.png",
+        "assets/names-ko.png",
+        "assets/create-ko.png",
+        "assets/buttons-ko.png"
+      ]
     }
   },
   "requirements": {
@@ -14,6 +20,9 @@
     "app": ">=0.21.3"
   },
   "media": [
-    "assets/add-session.png"
+    "assets/overview-en.png",
+    "assets/names-en.png",
+    "assets/create-en.png",
+    "assets/buttons-en.png"
   ]
 }
