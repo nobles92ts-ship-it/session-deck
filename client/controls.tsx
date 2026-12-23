@@ -1,3 +1,4 @@
+import { webAddress } from "./browser";
 import { newId } from "../shared/layout";
 /// <reference lib="dom" />
 import { useState, type ReactNode, type CSSProperties } from "react";
@@ -5,19 +6,14 @@ import {
   useAgents,
   useHosts,
   useWorkspace,
+  useWorkspaces,
 } from "@getpaseo/plugin/client";
+import { renameSession, useNames, useSessionName } from "./names";
 import { useViews } from "./views";
 import { useLabel } from "./text";
 import type { Link, Decoration } from "../shared/layout";
 
-export function useTitle(link: Link | undefined, host: string) {
-  const hostId = link?.hostId || host;
-  const id = link?.workspaceId || "";
-  return useWorkspace(
-    { kind: "workspace", hostId, id, key: hostId + ":" + id },
-    (w) => w.title || w.name,
-  );
-}
+const noLink: Link = { id: "", kind: "view", ref: "", workspaceId: "" };
 
 export function Surface({
   title,
@@ -68,8 +64,16 @@ export function Picker({
   const tr = useLabel();
   const [search, setSearch] = useState("");
   const hosts = useHosts();
-  const views = useViews();
+  const views = useViews().filter((view) => !view.id.startsWith("workspace:"));
   const [side, switchSide] = useState(false);
+  const [browser, setBrowser] = useState(false);
+  const [address, setAddress] = useState("");
+  const url = webAddress(address);
+  function openWeb(href: string) {
+    const title = href === "https://claude.ai/duet" ? "Duet" :
+      href === "https://muse.ai/" ? "Muse" : new URL(href).hostname;
+    choose({ id: newId(), kind: "view", workspaceId: "", ref: "web:" + href, title });
+  }
   const workspaces = useAgents({
     where: (agent) => !agent.background && agent.status !== "closed",
     groupBy: (agent) => ({
@@ -77,19 +81,41 @@ export function Picker({
       title: agent.workspaceId,
     }),
   });
+  const occupied = new Set(workspaces.map((group) => group.key));
+  const empty = useWorkspaces({
+    where: (w) => !w.background && !w.archivingAt,
+  }).filter((w) => !occupied.has(w.hostId + "/" + w.id));
   return (
     <Surface title={tr("Add to deck", "덱에 추가")} dismiss={dismiss}>
       <div className="sd-line">
         <button className="sd-apply" onClick={startNew}>
           {tr("New session", "새 세션 시작")}
         </button>
-        <button aria-pressed={!side} onClick={() => switchSide(false)}>
+        <button aria-pressed={browser} onClick={() => setBrowser(true)}>
+          ◎ {tr("Browser", "브라우저")}
+        </button>
+        <button aria-pressed={!browser && !side} onClick={() => { setBrowser(false); switchSide(false); }}>
           {tr("Sessions", "세션")}
         </button>
-        <button aria-pressed={side} onClick={() => switchSide(true)}>
+        <button aria-pressed={!browser && side} onClick={() => { setBrowser(false); switchSide(true); }}>
           {tr("Sidebar plugins", "사이드 플러그인")} · {views.length}
         </button>
       </div>
+      {browser ? (
+        <form onSubmit={(event) => { event.preventDefault(); if (url) openWeb(url); }}>
+          <div className="sd-line">
+            <input autoFocus aria-label={tr("Web address", "브라우저 주소")}
+              style={{ flex: 1, minWidth: 0 }} placeholder="https://"
+              value={address} onChange={(e) => setAddress(e.target.value)} />
+            <button className="sd-apply" disabled={!url}>{tr("Open in deck", "덱에서 열기")}</button>
+          </div>
+          <p>{tr("The starting URL is saved in this shared deck. Avoid private links.", "시작 주소는 공유 덱에 저장됩니다. 비공개 링크는 입력하지 마세요.")}</p>
+          <div className="sd-results">
+            <button type="button" onClick={() => openWeb("https://claude.ai/duet")}>Duet <small>claude.ai/duet</small></button>
+            <button type="button" onClick={() => openWeb("https://muse.ai/")}>Muse <small>muse.ai</small></button>
+          </div>
+        </form>
+      ) : <>
       <input
         autoFocus
         type="search"
@@ -145,14 +171,50 @@ export function Picker({
             />
           ))}
         {!side &&
+          empty.map((workspace) => (
+            <EmptyWorkspaceChoice
+              key={workspace.key}
+              workspace={workspace}
+              host={hosts.find((h) => h.serverId === workspace.hostId)?.label || workspace.hostId}
+              search={search.trim().toLowerCase()}
+              choose={choose}
+            />
+          ))}
+        {!side &&
+          !empty.length &&
           !workspaces.length &&
           tr("No connected sessions", "연결된 세션이 없습니다")}
       </div>
+      </>}
     </Surface>
   );
 }
 
 import { useAgent, type AgentRef } from "@getpaseo/plugin/client";
+function EmptyWorkspaceChoice({
+  workspace, host, search, choose,
+}: {
+  workspace: import("@getpaseo/plugin/client").WorkspaceRef;
+  host: string;
+  search: string;
+  choose(tab: Link): void;
+}) {
+  const tr = useLabel();
+  const title = useWorkspace(workspace, (w) => w.title || w.name);
+  const project = useWorkspace(workspace, (w) => w.projectDisplayName);
+  const context = host + " · " + (project || "");
+  if (!title || !(context + " " + title).toLowerCase().includes(search)) return null;
+  return (
+    <button onClick={() => choose({
+      id: newId(), kind: "view", hostId: workspace.hostId,
+      workspaceId: workspace.id, ref: workspace.id, title,
+    })}>
+      <small>{context} · {tr("Workspace without an open session", "열린 세션 없는 워크스페이스")}</small>
+      {title}
+    </button>
+  );
+}
+
 function WorkspaceChoices({
   refs,
   search,
@@ -275,29 +337,31 @@ export function Customize({
   initial?: Decoration;
   title: string;
   dismiss(): void;
-  commit(name: string, d: Decoration): void;
+  /** `inPaseo`: the name is stored on the session itself, not on the deck tab. */
+  commit(name: string, d: Decoration, inPaseo: boolean): void;
   remove(): void;
 }) {
   const tr = useLabel();
-  const workspace = useTitle(link, host);
+  const shown = useSessionName(link, host);
+  const { agent, leads } = useNames(link ? [link] : [], host)(link ?? noLink);
   const [edit, setEdit] = useState<string>();
   const [look, setLook] = useState<Decoration>(initial || {});
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
-  const name =
-    edit ??
-    (link
-      ? (link.kind === "agent" && link.label) ||
-        workspace ||
-        link.title ||
-        link.ref
-      : title);
+  const name = edit ?? (link ? shown : title);
   async function apply() {
     if (!name.trim() || pending) return;
     setPending(true);
     try {
-      commit(name.trim(), look);
+      // Renamed in Paseo too; without the host's helper the name stays in the deck only.
+      const inPaseo =
+        link?.kind === "agent" && !!agent
+          ? (agent.title === name.trim() && !link.label) ||
+            (await renameSession(link, host, name.trim(), leads)) ||
+            leads
+          : false;
+      commit(name.trim(), look, inPaseo);
     } catch (e) {
       setError(String(e));
     } finally {

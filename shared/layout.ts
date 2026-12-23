@@ -20,7 +20,7 @@ const link = z.object({
   kind: z.enum(["agent", "terminal", "file", "view", "video"]),
   ref: z.string(),
   title: z.string().optional(),
-  /** Name set in the deck for this tab only; overrides the workspace title. */
+  /** Deck-only name, used until it can be stored on the session itself. */
   label: z.string().max(200).optional(),
   appearance: decoration.optional(),
 });
@@ -130,6 +130,28 @@ export function removePane(node: Region, id: string): Region | undefined {
     }
   });
   return children.length === 1 ? children[0] : { ...node, children, sizes };
+}
+/** Removes chat tabs of the given agents on one host, as archiving does in Paseo. */
+export function dropAgents(node: Region, hostId: string, host: string, refs: string[]): Region {
+  if (node.type === "split")
+    return { ...node, children: node.children.map((c) => dropAgents(c, hostId, host, refs)) };
+  const gone = node.tabs.filter(
+    (t) => t.kind === "agent" && (t.hostId || host) === hostId && refs.includes(t.ref),
+  );
+  return gone.reduce((pane, t) => without(pane, t.id), node);
+}
+/** Drops cleared fields: the settings store rejects undefined values. */
+export function storable(boards: Board[]): Board[] {
+  return JSON.parse(JSON.stringify(boards));
+}
+/** Removes the deck-only names of the given tabs. */
+export function dropLabels(node: Region, ids: readonly string[]): Region {
+  if (node.type === "split")
+    return { ...node, children: node.children.map((c) => dropLabels(c, ids)) };
+  return {
+    ...node,
+    tabs: node.tabs.map((t) => (ids.includes(t.id) ? { ...t, label: undefined } : t)),
+  };
 }
 export function without(pane: Pane, id: string): Pane {
   const tabs = pane.tabs.filter((tab) => tab.id !== id);

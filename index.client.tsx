@@ -3,15 +3,20 @@ import type {
   PluginSidebarItemProps,
 } from "@getpaseo/plugin/client";
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
+import activateHost from "./client/host";
 import { SessionDeckLogo } from "./client/logo";
+import { NameSync } from "./client/names";
 import { Screen } from "./client/screen";
-function Row({ currentScreen, openScreen }: PluginSidebarItemProps) {
+function Row({ currentScreen, openScreen, host }: PluginSidebarItemProps) {
   return (
-    <SidebarRow
-      icon={SessionDeckLogo}
-      active={currentScreen?.screenId === "deck"}
-      onPress={() => openScreen({ screenId: "deck" })}
-    />
+    <>
+      <NameSync host={host.id} />
+      <SidebarRow
+        icon={SessionDeckLogo}
+        active={currentScreen?.screenId === "deck"}
+        onPress={() => openScreen({ screenId: "deck" })}
+      />
+    </>
   );
 }
 export default function activate(client: PluginClientContext) {
@@ -51,5 +56,5 @@ export default function activate(client: PluginClientContext) {
       when: { scope: "deck" },
     });
   }
-  return () => {};
+  return activateHost(client);
 }

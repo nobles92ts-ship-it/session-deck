@@ -22,23 +22,30 @@ import {
   create,
   blank,
   panes,
+  storable,
   newId,
   reorder,
   removePane,
   place,
   without,
+  dropAgents,
+  library,
   type Board,
   type Link,
   type Region,
   type Pane,
 } from "../shared/layout";
 import { NewSession } from "./new-session";
-import { Picker, Customize, chipStyle, useTitle } from "./controls";
+import { Picker, Customize, chipStyle } from "./controls";
+import { NameSync, renameSession, useNames, useSessionName } from "./names";
+import { useRecent } from "./recent";
 import { useLabel } from "./text";
 import { Activity } from "./activity";
 import { Status } from "./status";
-import { VideoSession, videoLink } from "./video";
-import { Embedded } from "./views";
+import { VideoSession } from "./video";
+import { ChatFiles, FileSession } from "./file";
+import { DeckBrowser } from "./browser";
+import { Embedded, useViews } from "./views";
 import { css } from "./style";
 
 function Keys({
@@ -55,19 +62,22 @@ function Keys({
   return null;
 }
 function Caption({ item, host }: { item: Link; host: string }) {
-  const title = useTitle(item, host);
+  const name = useSessionName(item, host);
   return (
     <>
       {item.appearance?.icon && <img src={item.appearance.icon} alt="" />}
-      <span>
-        {(item.kind === "agent" && (item.label || title)) ||
-          item.title ||
-          item.ref}
-      </span>
+      <span>{name}</span>
       <Activity items={[item]} host={host} />
     </>
   );
 }
+// Keeps its size, so a chat returns at the same scroll position.
+const parkedStyle: CSSProperties = {
+  position: "absolute",
+  inset: 0,
+  visibility: "hidden",
+  pointerEvents: "none",
+};
 type Split = Extract<Region, { type: "split" }>;
 function Divider({
   node,
@@ -178,11 +188,38 @@ function Desktop(props: PluginScreenProps) {
   } = props;
   const tr = useLabel(),
     store = useSettings(collection);
+  const cacheKey = "session-deck:boards:" + host;
   const [seed] = useState(() => [create(tr("Deck 1", "덱 1"))]);
-  const boards = (store.status === "ready" && store.values.boards) || seed;
+  // Last saved layout on this device, shown at once while the host settings load.
+  const [cached] = useState(() => {
+    try {
+      const parsed = library.safeParse(
+        JSON.parse(localStorage.getItem(cacheKey) || "null"),
+      );
+      return parsed.success ? parsed.data : undefined;
+    } catch {
+      return undefined;
+    }
+  });
+  const ready = store.status === "ready";
+  const boards = (ready && store.values.boards) || cached || seed;
+  useEffect(() => {
+    if (!ready || !store.values.boards) return;
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify(store.values.boards));
+    } catch {
+      // Storage full or blocked: the deck still works from host settings.
+    }
+  }, [ready, ready && store.values.boards, cacheKey]);
+  const views = useViews();
+  const lastDeckKey = cacheKey + ":selected";
   const [current, select] = useState<string>();
+  function lastDeck() {
+    try { return sessionStorage.getItem(lastDeckKey); } catch { return null; }
+  }
+  const selectedId = current ?? (params.deck ? undefined : lastDeck());
   const board =
-    boards.find((x) => x.id === current) ||
+    boards.find((x) => x.id === selectedId) ||
     boards[Number(params.deck) - 1] ||
     boards[0];
   const [dialog, show] = useState<Dialog>();
@@ -201,42 +238,106 @@ function Desktop(props: PluginScreenProps) {
   const all = groups.flatMap((g) => g.tabs.map((item) => ({ g, item })));
   const zoomed = groups.find((g) => g.id === zoom);
   const dismiss = () => show(undefined);
-  useActionHandler(
-    "session.close",
-    () => {
-      if (dialog) {
-        dismiss();
-        return;
-      }
+  function closeTab(group: (typeof groups)[number], expectedId?: string) {
+    if (dialog) {
+      dismiss();
+      return;
+    }
+    const selected =
+      group.tabs.find((tab) => tab.id === active[group.id]) ??
+      group.tabs.find((tab) => tab.id === group.activeTabId) ??
+      group.tabs[0];
+    if (!selected || (expectedId && selected.id !== expectedId)) return;
+    const index = group.tabs.indexOf(selected);
+    const next = without(group, selected.id);
+    const adjacent = next.tabs[index] ?? next.tabs[index - 1];
+    root(
+      change(board.root, group.id, () => ({
+        ...next,
+        activeTabId: adjacent?.id ?? null,
+      })),
+    );
+    activate((previous) => {
+      const result = { ...previous };
+      delete result[group.id];
+      return result;
+    });
+  }
+  function closeFocused() {
       const group =
         zoomed ??
         groups.find((g) => g.id === focus) ??
         groups.find((g) => g.id === board.focusedGroupId) ??
         groups[0];
-      const selected =
-        group.tabs.find((tab) => tab.id === active[group.id]) ??
-        group.tabs.find((tab) => tab.id === group.activeTabId) ??
-        group.tabs[0];
-      if (!selected) return;
-      const index = group.tabs.indexOf(selected);
-      const next = without(group, selected.id);
-      const adjacent = next.tabs[index] ?? next.tabs[index - 1];
-      root(
-        change(board.root, group.id, () => ({
-          ...next,
-          activeTabId: adjacent?.id ?? null,
-        })),
-      );
-      activate((previous) => {
-        const result = { ...previous };
-        delete result[group.id];
-        return result;
-      });
-    },
-    { scope: deckScope },
-  );
+      if (group) closeTab(group);
+  }
+  useActionHandler("session.close", closeFocused, { scope: deckScope });
+  const deckRoot = useRef<HTMLDivElement>(null);
+  // Webview key events belong to a separate document. Listen on each new
+  // guest document, returning only the requested deck number to the host.
+  const switchDeck = useRef<(index: number) => void>(() => {});
+  useEffect(() => {
+    switchDeck.current = index => {
+      if (!boards[index]) return;
+      goto(boards[index]);
+      deckRoot.current?.focus({ preventScroll: true });
+    };
+  });
+  useEffect(() => {
+    const root = deckRoot.current;
+    if (!root) return;
+    const ready = (event: Event) => {
+      const guest = event.target as HTMLElement & {
+        executeJavaScript?: (script: string) => Promise<unknown>;
+      };
+      if (guest.localName !== "webview" || !guest.executeJavaScript) return;
+      const listen = async () => {
+        try {
+          while (root.isConnected && root.contains(guest)) {
+            const digit = await guest.executeJavaScript!(`new Promise(resolve => {
+              const keydown = e => {
+                if (!e.isTrusted || !document.hasFocus() || !e.ctrlKey ||
+                    e.shiftKey || e.altKey || e.metaKey) return;
+                const number = /^(Digit|Numpad)[1-9]$/.test(e.code)
+                  ? e.code.slice(-1) : e.key;
+                if (!/^[1-9]$/.test(number)) return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                if (e.repeat) return;
+                window.removeEventListener("keydown", keydown, true);
+                resolve(Number(number));
+              };
+              window.addEventListener("keydown", keydown, true);
+            })`);
+            if (typeof digit !== "number" || !Number.isInteger(digit) || digit < 1 || digit > 9 ||
+                !root.isConnected || !root.contains(guest) || !guest.getClientRects().length) return;
+            switchDeck.current(digit - 1);
+          }
+        } catch { /* A navigation destroys the previous guest context. */ }
+      };
+      void listen();
+    };
+    root.addEventListener("dom-ready", ready, true);
+    return () => root.removeEventListener("dom-ready", ready, true);
+  }, [store.status === "ready" || !!cached]);
+  useEffect(() => {
+    // The SDK scope can lose focus when switching panes. Consume the
+    // physical key before document shortcuts, only inside this deck.
+    const onKey = (event: KeyboardEvent) => {
+      const el = deckRoot.current;
+      if (!el || !event.composedPath().includes(el) || event.defaultPrevented ||
+          event.altKey || event.shiftKey || event.ctrlKey === event.metaKey ||
+          (event.code !== "KeyW" && event.key.toLowerCase() !== "w")) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!event.repeat) closeFocused();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
   function goto(b?: Board) {
     if (b) {
+      try { sessionStorage.setItem(lastDeckKey, b.id); } catch { /* optional */ }
       select(b.id);
       maximize("");
       dismiss();
@@ -246,7 +347,7 @@ function Desktop(props: PluginScreenProps) {
     if (store.status !== "ready" || store.saving || busy) return false;
     lock(true);
     try {
-      if (await store.save({ boards: next }, store.revision)) {
+      if (await store.save({ boards: storable(next) }, store.revision)) {
         dismiss();
         after?.();
         return true;
@@ -304,7 +405,21 @@ function Desktop(props: PluginScreenProps) {
       },
     );
   }
-  function layout(node: Region): React.ReactNode {
+  const [visited, remember] = useState<Set<string>>(() => new Set());
+  const web = (x: Link) => x.kind === "view" &&
+    (x.ref.startsWith("web:") || x.ref === "paseo-muse" ||
+      (!!x.workspaceId && views.some(v => v.hostId === x.hostId && v.id === "workspace:" + x.workspaceId)));
+  const visible = (zoomed ? [zoomed] : groups).map(g =>
+    g.tabs.find(x => x.id === active[g.id]) ?? g.tabs.find(x => x.id === g.activeTabId) ?? g.tabs[0]
+  ).filter(x => x !== undefined);
+  const visibleWeb = visible.filter(web).map(x => x.id);
+  const chats = useRecent(visible.filter(x => x.kind === "agent").map(x => x.id));
+  const kept = (x: Link) => web(x) ? visited.has(x.id) : x.kind === "agent" && chats.has(x.id);
+  useEffect(() => {
+    if (visibleWeb.some(id => !visited.has(id)))
+      remember(new Set([...visited, ...visibleWeb]));
+  });
+  function layout(node: Region, hidden = false): React.ReactNode {
     if (node.type === "split")
       return (
         <div
@@ -313,7 +428,7 @@ function Desktop(props: PluginScreenProps) {
         >
           {node.children.map((child, i) => (
             <Fragment key={child.type === "group" ? child.id : "split" + i}>
-              {i > 0 && (
+              {i > 0 && !zoomed && (
                 <Divider
                   node={node}
                   i={i - 1}
@@ -322,8 +437,15 @@ function Desktop(props: PluginScreenProps) {
                   }
                 />
               )}
-              <div className="sd-body" style={{ flexGrow: node.sizes[i] }}>
-                {layout(child)}
+              <div
+                className="sd-body"
+                style={
+                  !hidden && zoomed && !panes(child).includes(zoomed)
+                    ? parkedStyle
+                    : { flexGrow: node.sizes[i] }
+                }
+              >
+                {layout(child, hidden || (!!zoomed && !panes(child).includes(zoomed)))}
               </div>
             </Fragment>
           ))}
@@ -335,7 +457,7 @@ function Desktop(props: PluginScreenProps) {
         g.tabs.find((x) => x.id === active[id]) ||
         g.tabs.find((x) => x.id === g.activeTabId) ||
         g.tabs[0];
-    const d = t?.appearance;
+    const selectedTab = t;
     const add = () => show({ kind: "add", id });
     function drop(
       e: DragEvent,
@@ -348,7 +470,7 @@ function Desktop(props: PluginScreenProps) {
       if (drag) move(drag, id, index, dir, before);
     }
     return (
-      <div className="sd-body" onPointerDownCapture={() => setFocus(id)}>
+      <div className="sd-body" onPointerDownCapture={() => setFocus(id)} onFocusCapture={() => setFocus(id)}>
         <div
           className="sd-bar"
           data-focus={(focus || board.focusedGroupId) === id}
@@ -424,24 +546,69 @@ function Desktop(props: PluginScreenProps) {
             </button>
           )}
         </div>
-        <div className="sd-body" key={t?.id || "empty"}>
+        {(selectedTab
+          ? g.tabs.filter(x => (!hidden && x === selectedTab) || kept(x))
+          : hidden ? [] : [undefined]).map(t => {
+          const d = t?.appearance;
+          const parked = hidden || t !== selectedTab;
+          return <div className="sd-body" key={t?.id || "empty"} style={parked ? parkedStyle : undefined}>
           {!t ? (
             <div className="sd-center">
               <button onClick={add}>＋ {tr("Add to deck", "덱에 추가")}</button>
             </div>
           ) : t.kind === "agent" ? (
             <>
-              <Status item={t} host={host} />
-              <div
-                className="sd-body"
-                onClickCapture={(event) => {
-                  const file = videoLink(event);
-                  if (!file) return;
-                  event.preventDefault();
-                  event.stopPropagation();
+              <Status
+                item={t}
+                host={host}
+                open={(child) => {
+                  const hostId = t.hostId || host;
                   const existing = all.find(
                     ({ item }) =>
-                      item.kind === "video" &&
+                      item.kind === "agent" &&
+                      (item.hostId || host) === hostId &&
+                      item.ref === child.id,
+                  );
+                  if (existing) choose(existing.g, existing.item);
+                  else
+                    void move(
+                      {
+                        kind: "agent",
+                        id: newId(),
+                        hostId,
+                        workspaceId: child.workspaceId,
+                        ref: child.id,
+                        title: child.title,
+                      },
+                      id,
+                      g.tabs.indexOf(t) + 1,
+                    );
+                }}
+                visit={() =>
+                  t.workspaceId &&
+                  props.navigation?.openWorkspace({
+                    workspaceId: t.workspaceId,
+                    serverId: t.hostId || host,
+                  })
+                }
+                archived={(ids) => {
+                  const hostId = t.hostId || host;
+                  void save(
+                    boards.map((b) => ({
+                      ...b,
+                      root: dropAgents(b.root, hostId, host, ids),
+                    })),
+                  );
+                }}
+              />
+              <ChatFiles
+                hostId={t.hostId || host}
+                workspaceId={t.workspaceId}
+                open={(file, side) => {
+                  const kind = file.video ? "video" : "file";
+                  const existing = all.find(
+                    ({ item }) =>
+                      item.kind === kind &&
                       item.hostId === (t.hostId || host) &&
                       item.workspaceId === t.workspaceId &&
                       item.ref === file.path,
@@ -450,7 +617,7 @@ function Desktop(props: PluginScreenProps) {
                   else
                     move(
                       {
-                        kind: "video",
+                        kind,
                         id: newId(),
                         hostId: t.hostId || host,
                         workspaceId: t.workspaceId,
@@ -459,12 +626,17 @@ function Desktop(props: PluginScreenProps) {
                       },
                       id,
                       g.tabs.indexOf(t) + 1,
-                      event.ctrlKey ? "row" : undefined,
+                      side ? "row" : undefined,
                     );
                 }}
               >
-                <AgentChat agentId={t.ref} hostId={t.hostId || host} />
-              </div>
+                {/* Without a composer a hidden chat cannot mark its session as read. */}
+                <AgentChat
+                  agentId={t.ref}
+                  hostId={t.hostId || host}
+                  composer={parked ? false : undefined}
+                />
+              </ChatFiles>
               {(d?.background || d?.wallpaper) && (
                 <div
                   className="sd-tint"
@@ -477,12 +649,26 @@ function Desktop(props: PluginScreenProps) {
                 />
               )}
             </>
+          ) : t.kind === "file" ? (
+            <FileSession
+              key={t.id}
+              close={() => closeTab(g, t.id)}
+              path={t.ref}
+              workspaceId={t.workspaceId}
+              title={t.title || t.ref}
+            />
           ) : t.kind === "video" ? (
             <VideoSession
               path={t.ref}
               workspaceId={t.workspaceId}
               title={t.title || t.ref}
             />
+          ) : t.kind === "view" && t.workspaceId && views.some(
+            (v) => v.hostId === t.hostId && v.id === "workspace:" + t.workspaceId,
+          ) ? (
+            <Embedded item={{ ...t, ref: "workspace:" + t.workspaceId }} navigation={props.navigation} />
+          ) : t.kind === "view" && !t.workspaceId && t.ref.startsWith("web:") ? (
+            <DeckBrowser initial={t.ref.slice(4)} ko={tr("en", "ko") === "ko"} />
           ) : t.kind === "view" && !t.workspaceId ? (
             <Embedded item={t} navigation={props.navigation} />
           ) : (
@@ -500,7 +686,7 @@ function Desktop(props: PluginScreenProps) {
               </button>
             </div>
           )}
-          {drag && (
+          {!parked && drag && (
             <div className="sd-drop">
               {[
                 tr("Top", "위"),
@@ -526,11 +712,12 @@ function Desktop(props: PluginScreenProps) {
               ))}
             </div>
           )}
-        </div>
+        </div>;
+        })}
       </div>
     );
   }
-  if (store.status !== "ready")
+  if (store.status !== "ready" && !(store.status === "loading" && cached))
     return (
       <button onClick={() => void store.reload()}>
         {store.status === "loading" ? "…" : store.error}
@@ -539,6 +726,8 @@ function Desktop(props: PluginScreenProps) {
   return (
     <div
       className="sd-root"
+      ref={deckRoot}
+      tabIndex={-1}
       style={
         {
           "--bg": c.surface0,
@@ -552,6 +741,7 @@ function Desktop(props: PluginScreenProps) {
       }
     >
       <style>{css}</style>
+      <NameSync host={host} />
       {Array.from({ length: 9 }, (_, i) => (
         <Keys
           key={i}
@@ -647,7 +837,15 @@ function Desktop(props: PluginScreenProps) {
           ?
         </button>
       </div>
-      {layout(zoomed || board.root)}
+      <div className="sd-body">
+        {boards.map(b => {
+          const hidden = b.id !== board.id;
+          if (hidden && !panes(b.root).some(g => g.tabs.some(kept))) return null;
+          return <div key={b.id} className="sd-body" style={hidden ? parkedStyle : undefined}>
+            {layout(b.root, hidden)}
+          </div>;
+        })}
+      </div>
       {dialog?.kind === "add" && (
         <Picker
           choose={(t) => void move(t, dialog.id)}
@@ -692,16 +890,18 @@ function Desktop(props: PluginScreenProps) {
           initial={dialog.item.appearance}
           title={dialog.item.title || ""}
           dismiss={dismiss}
-          commit={(title, appearance) =>
+          commit={(title, appearance, kept) =>
             root(
               change(board.root, dialog.id, (p) => ({
                 ...p,
                 tabs: p.tabs.map((x) =>
                   x.id !== dialog.item.id
                     ? x
-                    : x.kind === "agent"
-                      ? { ...x, label: title, appearance }
-                      : { ...x, title, appearance },
+                    : x.kind === "agent" && kept
+                      ? { ...x, title, label: undefined, appearance }
+                      : x.kind === "agent"
+                        ? { ...x, label: title, appearance }
+                        : { ...x, title, appearance },
                 ),
               })),
             )

@@ -11,23 +11,10 @@ import { newId, type Link } from "../shared/layout";
 import { Surface } from "./controls";
 import { useLabel } from "./text";
 
-function WorkspaceOption({
-  workspace,
-  host,
-}: {
-  workspace: WorkspaceRef;
-  host: string;
-}) {
-  const label = useWorkspace(
-    workspace,
-    (w) => w.projectDisplayName + " / " + (w.title || w.name),
-  );
-  return (
-    <option value={workspace.key}>
-      {host} · {label || workspace.id}
-    </option>
-  );
-}
+const samePath = (a: string, b: string) => {
+  const plain = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+  return plain(a) === plain(b);
+};
 
 type Api = ReturnType<typeof getPaseoClient>;
 type Model = NonNullable<
@@ -45,22 +32,43 @@ export function NewSession({
 }) {
   const tr = useLabel();
   const hosts = useHosts();
-  const refs = useWorkspaces({ where: (w) => !w.archivingAt });
+  // One entry per folder: a new session only needs the folder, not a session already in it.
+  const folders = useWorkspaces({
+    where: (w) => !w.archivingAt && !w.background,
+    groupBy: (w) => ({
+      key: JSON.stringify([w.hostId, w.projectId, w.directory]),
+      title: JSON.stringify([
+        w.projectDisplayName,
+        samePath(w.directory, w.projectRootPath) ? "" : w.branch || w.directory,
+      ]),
+    }),
+  });
   const onlineHosts = new Map(
     hosts
       .filter((h) => h.status === "online")
       .map((h) => [h.serverId, h.label]),
   );
-  const workspaces = refs.filter((w) => onlineHosts.has(w.hostId));
+  const options = folders
+    .filter((f) => onlineHosts.has(f.items[0].hostId))
+    .map((f) => {
+      const [project, place] = JSON.parse(f.title!) as [string, string];
+      return {
+        key: f.key,
+        items: f.items,
+        label: onlineHosts.get(f.items[0].hostId) + " · " + project + (place && " / " + place),
+      };
+    })
+    .sort((a, b) => a.label.localeCompare(b.label));
   const [key, select] = useState("");
   const [pending, setPending] = useState(false);
   const [created, setCreated] = useState<Link>();
-  const workspace =
-    workspaces.find((w) => w.key === key) ??
-    workspaces.find(
-      (w) => w.id === preferred?.workspaceId && w.hostId === preferred.hostId,
+  const option =
+    options.find((o) => o.key === key) ??
+    options.find((o) =>
+      o.items.some((w) => w.id === preferred?.workspaceId && w.hostId === preferred.hostId),
     ) ??
-    workspaces[0];
+    options[0];
+  const workspace = option?.items[0];
   return (
     <Surface
       title={tr("Start a session", "새 세션 시작")}
@@ -69,9 +77,9 @@ export function NewSession({
       }}
     >
       <label>
-        {tr("Workspace", "워크스페이스")}
+        {tr("Folder (a new workspace is made here)", "폴더 (여기에 새 워크스페이스를 만듭니다)")}
         <select
-          value={workspace?.key || ""}
+          value={option?.key || ""}
           disabled={pending || Boolean(created)}
           onChange={(event) => select(event.target.value)}
         >
@@ -80,18 +88,16 @@ export function NewSession({
               {tr("No online workspace", "연결된 워크스페이스 없음")}
             </option>
           )}
-          {workspaces.map((w) => (
-            <WorkspaceOption
-              key={w.key}
-              workspace={w}
-              host={onlineHosts.get(w.hostId)!}
-            />
+          {options.map((o) => (
+            <option key={o.key} value={o.key}>
+              {o.label}
+            </option>
           ))}
         </select>
       </label>
       {workspace && (
         <SessionForm
-          key={workspace.key}
+          key={option.key}
           workspace={workspace}
           pending={pending}
           setPending={setPending}
@@ -126,6 +132,8 @@ function SessionForm({
 }) {
   const tr = useLabel();
   const cwd = useWorkspace(workspace, (w) => w.directory);
+  const projectId = useWorkspace(workspace, (w) => w.projectId);
+  const [name, setName] = useState("");
   const [providers, setProviders] = useState<string[]>();
   const [provider, selectProvider] = useState("");
   const [models, setModels] = useState<Model[]>();
@@ -201,22 +209,29 @@ function SessionForm({
         const selection = model.startsWith(provider + "/")
           ? model
           : provider + "/" + model;
+        if (!cwd) throw new Error(tr("Workspace folder unknown", "워크스페이스 폴더를 알 수 없습니다"));
         if (request.current?.selection !== selection)
           request.current = { selection, id: newId() };
-        const { id } = await getPaseoClient(workspace.hostId)
-          .workspaces.ref(workspace.id)
-          .agents.create({
-            config: { provider: selection },
-            idempotencyKey: request.current.id,
-          });
+        const title = name.trim() || tr("New session", "새 세션");
+        // Each deck session gets its own workspace, so it shows as its own row in Paseo.
+        const api = getPaseoClient(workspace.hostId);
+        const space = await api.workspaces.create({
+          source: { kind: "directory", path: cwd, projectId: projectId || undefined },
+          title,
+          idempotencyKey: request.current.id + ":workspace",
+        });
+        const { id } = await space.agents.create({
+          config: { provider: selection },
+          title,
+          idempotencyKey: request.current.id,
+        });
         tab = {
           id: request.current.id,
           kind: "agent",
           hostId: workspace.hostId,
-          workspaceId: workspace.id,
+          workspaceId: space.id,
           ref: id,
-          title: tr("New session", "새 세션"),
-          label: tr("New session", "새 세션"),
+          title,
         };
         if (!mounted.current) return;
         setCreated(tab);
@@ -240,6 +255,16 @@ function SessionForm({
     <>
       {!created && (
         <>
+          <label>
+            {tr("Name", "이름")}
+            <input
+              value={name}
+              maxLength={200}
+              disabled={pending}
+              placeholder={tr("New session", "새 세션")}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </label>
           <label>
             {tr("Provider", "제공자")}
             <select

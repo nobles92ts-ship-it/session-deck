@@ -1,0 +1,12 @@
+{
+  "id": "session-deck-subagents",
+  "name": "Session Deck · Host helper",
+  "description": "For hosts connected to a Session Deck installed elsewhere: lists subagents and renames chats of this host.",
+  "translations": {
+    "ko": {
+      "name": "Session Deck · 호스트 도우미",
+      "description": "다른 호스트에 설치한 세션덱이 이 호스트의 하위 에이전트를 표시하고 세션 이름을 바꿀 수 있게 합니다."
+    }
+  },
+  "requirements": { "paseo": ">=0.21.3", "app": ">=0.21.3" }
+}

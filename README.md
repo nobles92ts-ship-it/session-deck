@@ -13,7 +13,7 @@ The screenshot shows the plugin with English sample data. Conversations are omit
 Use Paseo 0.21.3 or later on desktop or web. Run this command on the host where you want to store your layouts. Review the source before installation. Paseo plugins run as trusted code.
 
 ```sh
-paseo plugin add git:nobles92ts-ship-it/session-deck --ref v0.2.2
+paseo plugin add git:nobles92ts-ship-it/session-deck --ref v0.3.0
 ```
 
 Open **Session Deck** in the sidebar. Click **+** in a session strip and select a connected session. To share layouts across your clients, connect them to the same installation. Other people should install their own copy on their own host.
@@ -30,11 +30,19 @@ Open **Session Deck** in the sidebar. Click **+** in a session strip and select 
 
 ## Scope
 
-Start a new session from **+ → New session** by choosing a workspace, provider and model. Create worktrees in Paseo before adding them to a deck. Sidebar plugins must provide a compatible adapter to appear in the picker. No third-party plugins or adapters are bundled. Layouts and images are stored on the plugin host. Renaming a session changes only its name in the deck, not the workspace in Paseo. The help button opens AI Tryed in your browser.
+Start a new session from **+ → New session** by choosing a project folder, provider and model. Each new session gets its own workspace. Sidebar plugins must provide a compatible adapter to appear in the picker. No third-party plugins or adapters are bundled. Layouts and images are stored on the plugin host. A session has one name in the deck, the Paseo sidebar and its tab; renaming it in any of them updates the others. The help button opens AI Tryed in your browser.
+
+## Other hosts
+
+Install Session Deck on one host only. On every other connected host, install the helper so the deck can list subagents and rename chat tabs there:
+
+```sh
+paseo plugin add git:nobles92ts-ship-it/session-deck:companion --ref v0.3.0
+```
 
 ## Install in Korean
 
-Paseo 0.21.3 이상에서 위 명령을 실행하세요. 왼쪽 **Session Deck**을 열고 세션 줄의 **＋ → 덱에 추가**에서 원하는 세션을 고릅니다. 덱과 세션 전환 키는 **설정 → 단축키**에서 변경할 수 있습니다. 사이드 플러그인은 연동을 지원할 때만 목록에 표시됩니다.
+Paseo 0.21.3 이상에서 위 명령을 실행하세요. 왼쪽 **Session Deck**을 열고 세션 줄의 **＋ → 덱에 추가**에서 원하는 세션을 고릅니다. 덱과 세션 전환 키는 **설정 → 단축키**에서 변경할 수 있습니다. 사이드 플러그인은 연동을 지원할 때만 목록에 표시됩니다. 본체는 한 PC에만 설치하고, 연결된 다른 PC에는 바로 위의 도우미를 설치하세요.
 
 ## Development
 
